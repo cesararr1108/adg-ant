@@ -3242,7 +3242,7 @@ function Consultar() {
             + '<td width="30%">' + data[i].OBJETIVO_VENTA + '</td>'
             + '<td width="35%">' + logro_venta + '</td>'
             + '<td width="25%">'
-            + '<textarea rows="1" style="width:100%;" id="CV" onblur="GuardarGestion(' + data[i].ID_VIS + ',this);">'
+            + '<textarea rows="1" maxlength="800" style="width:100%;" id="CV" onblur="GuardarGestion(' + data[i].ID_VIS + ',this);">'
             + $.trim(data[i].COMENTARIO_VENTA)
             + '</textarea>'
             + '</td>'
@@ -3252,7 +3252,7 @@ function Consultar() {
             + '<td width="30%">' + data[i].OBJETIVO_CARTERA + '</td>'
             + '<td width="35%">' + data[i].LOGRO_CARTERA + '</td>'
             + '<td width="25%">'
-            + '<textarea rows="1" style="width:100%;" id="CC" onblur="GuardarGestion(' + data[i].ID_VIS + ',this);">'
+            + '<textarea rows="1" maxlength="800" style="width:100%;" id="CC" onblur="GuardarGestion(' + data[i].ID_VIS + ',this);">'
             + $.trim(data[i].COMENTARIO_CARTERA)
             + '</textarea>'
             + '</td>'
@@ -3262,7 +3262,7 @@ function Consultar() {
             + '<td width="30%">' + data[i].OBJETIVO_JURIDICA + '</td>'
             + '<td width="35%">' + data[i].LOGRO_JURIDICA + '</td>'
             + '<td width="25%">'
-            + '<textarea rows="1" style="width:100%;" id="CJ" onblur="GuardarGestion(' + data[i].ID_VIS + ',this);">'
+            + '<textarea rows="1" maxlength="800" style="width:100%;" id="CJ" onblur="GuardarGestion(' + data[i].ID_VIS + ',this);">'
             + $.trim(data[i].COMENTARIO_JURIDICA)
             + '</textarea>'
             + '</td>'
@@ -4592,7 +4592,9 @@ function GuardarGestion(id, ob) {
       break;
   }
 
-  if ($(ob).val() != '' && dialog != '') {
+  const texto = $.trim($(ob).val());
+  // Solo se guarda si el texto cambió (permite también borrar el comentario)
+  if (dialog != '' && texto !== $.trim(ob.defaultValue)) {
     $.ajax({
       url: "../models/ProgramacionCliente.php",
       global: false,
@@ -4601,15 +4603,17 @@ function GuardarGestion(id, ob) {
         op: 'Comentarios',
         tipo: dialog,
         idvis: id,
-        comentario: $(ob).val()
+        comentario: texto
       }),
-      dataType: "html",
-      async: false,
-      success: function (data) {
-        if (data == 'error') {
-          Swal.fire('Error!', 'Error al intentar guardar el comentario!', 'error');
+      dataType: "json",
+      success: function (resp) {
+        if (!resp || !resp.ok) {
+          Swal.fire('Error!', (resp && resp.message) || 'Error al intentar guardar el comentario!', 'error');
         } else {
-          EnviarMail(id, dialog);
+          ob.defaultValue = texto;
+          if (texto != '') {
+            EnviarMail(id, dialog);
+          }
         }
       }
     }).fail(function (error) {

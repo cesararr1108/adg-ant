@@ -470,37 +470,33 @@ switch ( $_POST[ "op" ] ) {
     break;
   case 'Comentarios':
     {
-      switch ( $_POST[ 'tipo' ] ) {
-        case 'CCartera':
-          {
-            $sql = "UPDATE T_VISITAS_VENDEDOR SET COMENTARIO_CARTERA  = '" . $_POST[ 'comentario' ] . "' WHERE ID = " . $_POST[ 'idvis' ];
-          }
-          break;
-        case 'CVentas':
-          {
-            $sql = "UPDATE T_VISITAS_VENDEDOR SET COMENTARIO_VENTA    = '" . $_POST[ 'comentario' ] . "' WHERE ID = " . $_POST[ 'idvis' ];;
-          }
-          break;
-        case 'CJuridica':
-          {
-            $sql = "UPDATE T_VISITAS_VENDEDOR SET COMENTARIO_JURIDICA = '" . $_POST[ 'comentario' ] . "' WHERE ID = " . $_POST[ 'idvis' ];;
-          }
-          break;
-        case 'CGerente':
-          {
-            $sql = "UPDATE T_VISITAS_VENDEDOR SET COMENTARIO_GERENCIA = '" . $_POST[ 'comentario' ] . "' WHERE ID = " . $_POST[ 'idvis' ];;
-          }
-          break;
+      $campos = array(
+        'CCartera'  => 'COMENTARIO_CARTERA',
+        'CVentas'   => 'COMENTARIO_VENTA',
+        'CJuridica' => 'COMENTARIO_JURIDICA',
+        'CGerente'  => 'COMENTARIO_GERENCIA'
+      );
+      $tipo = isset( $_POST[ 'tipo' ] ) ? $_POST[ 'tipo' ] : '';
+      $idvis = isset( $_POST[ 'idvis' ] ) ? ( int )$_POST[ 'idvis' ] : 0;
+      $comentario = isset( $_POST[ 'comentario' ] ) ? trim( $_POST[ 'comentario' ] ) : '';
+
+      if ( !isset( $campos[ $tipo ] ) || $idvis <= 0 ) {
+        echo json_encode( array( 'ok' => false, 'message' => 'Parametros invalidos' ) );
+        break;
       }
+      // Las columnas COMENTARIO_* son nvarchar(800)
+      if ( mb_strlen( $comentario, 'UTF-8' ) > 800 ) {
+        echo json_encode( array( 'ok' => false, 'message' => 'El comentario supera los 800 caracteres (' . mb_strlen( $comentario, 'UTF-8' ) . ')' ) );
+        break;
+      }
+      // Se escapan las comillas simples: antes un apostrofe rompia el UPDATE y el comentario no se guardaba
+      $comentario = str_replace( "'", "''", $comentario );
+      $sql = "UPDATE T_VISITAS_VENDEDOR SET " . $campos[ $tipo ] . " = '" . $comentario . "' WHERE ID = " . $idvis;
       $q = mssql_query( $sql );
       if ( $q ) {
-        echo json_encode( array(
-          'ok' => true
-        ) );
+        echo json_encode( array( 'ok' => true ) );
       } else {
-        echo json_encode( array(
-          'ok' => false
-        ) );
+        echo json_encode( array( 'ok' => false, 'message' => 'No fue posible guardar en la base de datos' ) );
       }
     }
     break;
