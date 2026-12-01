@@ -530,6 +530,109 @@ switch ($_POST['op']) {
 		else
 			echo json_encode(['ok' => false, 'data' => []]);
 	break;
+	case "G_RETRO_RESUMEN":
+	case "G_RETRO_DETALLE":
+		// REPORTE DE RETROALIMENTACIÓN (REV.VENT / REV.CART / REV.JURI / GERENCIA)
+		// Todos los parámetros se validan (fechas ISO, enteros y oficina numérica) antes de armar el SQL.
+		$fechaInicio = isset($_POST['fechaInicio']) ? $_POST['fechaInicio'] : '';
+		$fechaFinal  = isset($_POST['fechaFinal'])  ? $_POST['fechaFinal']  : '';
+		$oficina     = isset($_POST['oficina'])     ? $_POST['oficina']     : '';
+		$id_dpto     = isset($_POST['id_dpto'])     ? (int)$_POST['id_dpto'] : 0;
+		$area        = isset($_POST['area'])        ? strtoupper($_POST['area']) : '';
+
+		if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fechaInicio) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $fechaFinal) || !preg_match('/^\d{0,4}$/', $oficina)) {
+			echo json_encode(['ok' => false, 'message' => 'Parámetros inválidos', 'data' => []]);
+			break;
+		}
+		if (!in_array($area, ['', 'VENTAS', 'CARTERA', 'JURIDICA', 'GERENCIA'])) {
+			$area = '';
+		}
+
+		// Rango sargable (sin CAST sobre la columna indexada FECHA_VISITA)
+		$filtroBase = " v.FECHA_VISITA >= CAST('$fechaInicio' AS DATE)
+					AND v.FECHA_VISITA < DATEADD(DAY, 1, CAST('$fechaFinal' AS DATE))
+					AND u.OFICINA_VENTAS LIKE '$oficina%' ";
+		$filtroBase .= $id_dpto > 0 ? " AND u.ID_DPTO = $id_dpto " : " AND u.ID_DPTO IN (3,12) ";
+
+		// Una fila por visita x área (Ventas, Cartera, Jurídica, Gerencia)
+		$areas = "CROSS APPLY (VALUES
+					('VENTAS',   ISNULL(v.REVISION_VENTAS,0),   ISNULL(v.ID_USR_VENTAS,0),   CASE WHEN LTRIM(RTRIM(ISNULL(v.COMENTARIO_VENTA,'')))    <> '' THEN 1 ELSE 0 END, v.FH_REV_VENTAS,   v.COMENTARIO_VENTA),
+					('CARTERA',  ISNULL(v.REVISION_CARTERA,0),  ISNULL(v.ID_USR_CARTERA,0),  CASE WHEN LTRIM(RTRIM(ISNULL(v.COMENTARIO_CARTERA,''))) <> '' THEN 1 ELSE 0 END, v.FH_REV_CARTERA,  v.COMENTARIO_CARTERA),
+					('JURIDICA', ISNULL(v.REVISION_JURIDICA,0), ISNULL(v.ID_USR_JURIDICA,0), CASE WHEN LTRIM(RTRIM(ISNULL(v.COMENTARIO_JURIDICA,'')))<> '' THEN 1 ELSE 0 END, v.FH_REV_JURIDICA, v.COMENTARIO_JURIDICA),
+					('GERENCIA', 0,                             0,                           CASE WHEN LTRIM(RTRIM(ISNULL(v.COMENTARIO_GERENCIA,''))) <> '' THEN 1 ELSE 0 END, NULL,            v.COMENTARIO_GERENCIA)
+				  ) a(AREA, REVISADO, ID_LIDER, CON_COMENTARIO, FH_REV, COMENTARIO) ";
+
+		if ($_POST['op'] == 'G_RETRO_RESUMEN') {
+			// 1) Totales por área (denominadores del período)
+			$sqlTotales = "SELECT
+					a.AREA,
+					COUNT(*) AS VISITAS_PERIODO,
+					SUM(CASE WHEN v.ESTADO_VISITA IN ('V','C') THEN 1 ELSE 0 END) AS VISITAS_GESTIONADAS,
+					SUM(CASE WHEN a.REVISADO = 1 OR a.CON_COMENTARIO = 1 THEN 1 ELSE 0 END) AS CON_RETRO,
+					SUM(CASE WHEN a.REVISADO = 1 THEN 1 ELSE 0 END) AS REVISADAS,
+					SUM(a.CON_COMENTARIO) AS CON_COMENTARIO,
+					SUM(CASE WHEN a.REVISADO = 0 AND a.CON_COMENTARIO = 0 AND v.ESTADO_VISITA IN ('V','C') THEN 1 ELSE 0 END) AS PENDIENTES
+				FROM T_VISITAS_VENDEDOR v
+				INNER JOIN T_USUARIOS u ON u.ID = v.ID_USUARIO
+				$areas
+				WHERE $filtroBase
+				GROUP BY a.AREA";
+
+			// 2) Cuantificación por líder del proceso
+			$sqlLideres = "SELECT
+					a.AREA,
+					a.ID_LIDER,
+					ISNULL(UPPER(l.NOMBRES + ' ' + l.APELLIDOS), CASE WHEN a.AREA = 'GERENCIA' THEN 'GERENCIA (SIN REGISTRO DE USUARIO)' ELSE 'SIN LIDER REGISTRADO' END) AS LIDER,
+					COUNT(*) AS VISITAS_CON_RETRO,
+					SUM(CASE WHEN a.REVISADO = 1 THEN 1 ELSE 0 END) AS REVISADAS,
+					SUM(a.CON_COMENTARIO) AS CON_COMENTARIO,
+					CONVERT(VARCHAR(19), MIN(a.FH_REV), 120) AS PRIMERA_REVISION,
+					CONVERT(VARCHAR(19), MAX(a.FH_REV), 120) AS ULTIMA_REVISION
+				FROM T_VISITAS_VENDEDOR v
+				INNER JOIN T_USUARIOS u ON u.ID = v.ID_USUARIO
+				$areas
+				LEFT JOIN T_USUARIOS l ON l.ID = a.ID_LIDER AND a.ID_LIDER > 0
+				WHERE $filtroBase
+				  AND (a.REVISADO = 1 OR a.CON_COMENTARIO = 1)
+				GROUP BY a.AREA, a.ID_LIDER, l.NOMBRES, l.APELLIDOS
+				ORDER BY CASE a.AREA WHEN 'VENTAS' THEN 1 WHEN 'CARTERA' THEN 2 WHEN 'JURIDICA' THEN 3 ELSE 4 END,
+						 COUNT(*) DESC";
+
+			echo json_encode([
+				'ok'      => true,
+				'totales' => GenerarArray($sqlTotales, ''),
+				'lideres' => GenerarArray($sqlLideres, '')
+			]);
+			break;
+		}
+
+		// G_RETRO_DETALLE: visitas que tuvieron retroalimentación (una fila por visita x área)
+		$filtroArea = $area != '' ? " AND a.AREA = '$area' " : '';
+		$sqlDetalle = "SELECT
+					v.ID AS ID_VISITA,
+					CONVERT(VARCHAR(10), v.FECHA_VISITA, 105) AS FECHA_VISITA,
+					UPPER(u.NOMBRES + ' ' + u.APELLIDOS) AS VENDEDOR,
+					v.CODIGO_SAP_CLI,
+					ISNULL(t.NOMBRES, '') AS CLIENTE,
+					v.ESTADO_VISITA,
+					a.AREA,
+					CASE WHEN a.REVISADO = 1 THEN 'SI' ELSE 'NO' END AS REVISADO,
+					ISNULL(UPPER(l.NOMBRES + ' ' + l.APELLIDOS), '') AS LIDER,
+					CONVERT(VARCHAR(19), a.FH_REV, 120) AS FECHA_REVISION,
+					CASE WHEN a.CON_COMENTARIO = 1 THEN 'SI' ELSE 'NO' END AS CON_COMENTARIO,
+					ISNULL(a.COMENTARIO, '') AS COMENTARIO
+				FROM T_VISITAS_VENDEDOR v
+				INNER JOIN T_USUARIOS u ON u.ID = v.ID_USUARIO
+				LEFT JOIN T_TERCEROS t ON t.CODIGO_SAP = v.CODIGO_SAP_CLI
+				$areas
+				LEFT JOIN T_USUARIOS l ON l.ID = a.ID_LIDER AND a.ID_LIDER > 0
+				WHERE $filtroBase
+				  AND (a.REVISADO = 1 OR a.CON_COMENTARIO = 1)
+				  $filtroArea
+				ORDER BY v.FECHA_VISITA, u.NOMBRES, v.ID";
+
+		echo json_encode(['ok' => true, 'data' => GenerarArray($sqlDetalle, '')]);
+		break;
 	case "productividad":
 	    $fi = Formato_Fecha_M_D_A($_POST['fh_ini']);
 		$ff = Formato_Fecha_M_D_A($_POST['fh_fin']);
@@ -723,4 +826,4 @@ ORDER BY
 	echo  json_encode($datos);
 
 	break;
-}
+}

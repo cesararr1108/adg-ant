@@ -392,6 +392,7 @@ session_start();
         <li id="liVisitasT"> <a href="#dvVisitasT" id="btnVisitasT" data-toggle="tab"><i class="fa-solid fa-phone-volume"></i> &nbsp;Televendedores</a></li>
         <li id="liVisitasTI"> <a href="#dvVisitasTI" id="btnVisitasTI" data-toggle="tab"><i class="fa-solid fa-flask-vial"></i> &nbsp;Transferencistas Int.</a></li>
         <li id="liVisitasP"> <a href="#dvVisitasP" id="btnVisitasP" data-toggle="tab"> <i class="fa-solid fa-chart-simple"></i> &nbsp; Productividad</a></li>
+        <li id="liVisitasR"> <a href="#dvVisitasR" id="btnVisitasR" data-toggle="tab"><i class="fa-solid fa-comments"></i> &nbsp;Retroalimentación</a></li>
       </ul>
     </div>
     <div class="panel-body">
@@ -999,6 +1000,62 @@ session_start();
               </div>
             </div>
         </div>
+        <div class="tab-pane fade in" id="dvVisitasR">
+          <table class="form" align="center" width="100%">
+            <thead>
+              <tr>
+                <th colspan="3">RESUMEN DE RETROALIMENTACIÓN (REV.VENT - REV.CART - REV.JURI - GERENCIA)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Oficina de ventas</td>
+                <td colspan="2"><select id="FiltroOficinaVentasR" class="form-control" style="width:100%"></select></td>
+              </tr>
+              <tr>
+                <td>Tipo de usuario</td>
+                <td colspan="2">
+                  <select id="tipoR" class="form-control" style="width:100%">
+                    <option value="0">TODOS (EJECUTIVOS Y TELEVENDEDORES)</option>
+                    <option value="3">EJECUTIVOS</option>
+                    <option value="12">TELEVENDEDORES</option>
+                  </select>
+                </td>
+              </tr>
+              <tr>
+                <td>Fecha Inicial</td>
+                <td colspan="2"><input type="text" id="txtFechaIniR" class="form-control" readonly></td>
+              </tr>
+              <tr>
+                <td>Fecha Final</td>
+                <td colspan="2"><input type="text" id="txtFechaFinR" class="form-control" readonly></td>
+              </tr>
+              <tr>
+                <td colspan="3">
+                  <button class="btn btn-primary btn-sm" id="btnBuscarR">Consultar</button>
+                  <button class="btn btn-success btn-sm" id="btnExportarR">Exportar resumen</button>
+                  <button class="btn btn-success btn-sm" id="btnExportarDetR">Exportar detalle</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <br>
+          <div id="contenedorResumenR" style="overflow:auto;"></div>
+          <br>
+          <div class="row">
+            <div class="col-md-4">
+              <label for="filtroAreaDetR">Detalle de visitas con retroalimentación</label>
+              <select id="filtroAreaDetR" class="form-control">
+                <option value="">TODAS LAS ÁREAS</option>
+                <option value="VENTAS">VENTAS</option>
+                <option value="CARTERA">CARTERA</option>
+                <option value="JURIDICA">JURÍDICA</option>
+                <option value="GERENCIA">GERENCIA</option>
+              </select>
+            </div>
+          </div>
+          <div id="contenedorDetalleR" style="overflow:auto; max-height:60vh; margin-top:10px;"></div>
+        </div>
         <div class="tab-pane fade in" id="dvVisitasTI">
           <table class="form" align="center" width="100%">
             <thead>
@@ -1231,4 +1288,4 @@ session_start();
   <div class="centrado-porcentual" style="display:none;background-color:transparent; width:30%; height:250px"></div>
 </body>
 
-</html>
+</html>

@@ -2923,6 +2923,7 @@ function Consultar() {
         for (var i = 0; i <= data.length - 1; i++) {
           CantMin += parseInt(data[i].MINUTOS_GESTION / 60);
           var ArrTel = new Array();
+          rv = rc = rj = "";
           if ($.trim(data[i].COMENTARIO_VENTA) != "") {
             rv = "<img src='../resources/icons/ProgVentas1.png' align='absmiddle' width='16' height='16'/>";
           } else {
@@ -2941,7 +2942,7 @@ function Consultar() {
           }
           //
           if ($.trim(data[i].COMENTARIO_CARTERA) != "") {
-            rv = "<img src='../resources/icons/ProgCartera1.png' align='absmiddle' width='16' height='16'/>";
+            rc = "<img src='../resources/icons/ProgCartera1.png' align='absmiddle' width='16' height='16'/>";
           } else {
             switch (data[i].REVISION_CARTERA) {
               case '0':
@@ -2958,7 +2959,7 @@ function Consultar() {
           }
           //
           if ($.trim(data[i].COMENTARIO_JURIDICA) != "") {
-            rv = "<img src='../resources/icons/ProgJuridica1.png' align='absmiddle' width='16' height='16'/>";
+            rj = "<img src='../resources/icons/ProgJuridica1.png' align='absmiddle' width='16' height='16'/>";
           } else {
             switch (data[i].REVISION_JURIDICA) {
               case '0':
@@ -4661,3 +4662,122 @@ function AutorizarCoordenadas() {
     }
   });
 }
+
+
+// ============================================================================
+// REPORTE DE RETROALIMENTACIÓN: REV.VENT / REV.CART / REV.JURI / GERENCIA
+// ============================================================================
+const AREAS_RETRO = {
+  VENTAS: 'VENTAS',
+  CARTERA: 'CARTERA',
+  JURIDICA: 'JURÍDICA',
+  GERENCIA: 'GERENCIA'
+};
+
+const escapeHtmlRetro = (txt) => $('<div>').text(txt == null ? '' : String(txt)).html();
+
+const paramsRetro = () => {
+  const ini = $('#txtFechaIniR').val().split('-');
+  const fin = $('#txtFechaFinR').val().split('-');
+  let oficina = $('#FiltroOficinaVentasR').val().substring(0, 2);
+  if (oficina === '10' || oficina === '20') oficina = oficina.substring(0, 1);
+  return {
+    link: '../models/SeguimientoVisitas.php',
+    fechaInicio: `${ini[2]}-${ini[1]}-${ini[0]}`,
+    fechaFinal: `${fin[2]}-${fin[1]}-${fin[0]}`,
+    oficina,
+    id_dpto: $('#tipoR').val()
+  };
+};
+
+const pctRetro = (num, den) => (parseInt(den) > 0 ? ((parseInt(num) / parseInt(den)) * 100).toFixed(1) + '%' : '0%');
+
+const getResumenRetroalimentacion = async () => {
+  try {
+    LoadImg('Consultando retroalimentación...');
+    const resp = await enviarPeticion({ ...paramsRetro(), op: 'G_RETRO_RESUMEN' });
+    UnloadImg();
+
+    if (!resp.ok) {
+      Swal.fire('Error', resp.message || 'No fue posible consultar', 'error');
+      return;
+    }
+
+    const orden = ['VENTAS', 'CARTERA', 'JURIDICA', 'GERENCIA'];
+    const totales = {};
+    resp.totales.forEach(t => totales[t.AREA] = t);
+
+    let html = '<table class="table table-bordered table-condensed" id="tablaResumenRetro">'
+      + '<thead><tr><th colspan="8">RESUMEN POR ÁREA</th></tr>'
+      + '<tr><th>ÁREA</th><th>VISITAS PERIODO</th><th>GESTIONADAS</th><th>CON RETROALIMENTACIÓN</th>'
+      + '<th>REVISADAS (CHECK)</th><th>CON COMENTARIO</th><th>PENDIENTES (GESTIONADAS SIN REV.)</th><th>% COBERTURA</th></tr></thead><tbody>';
+    orden.forEach(a => {
+      const t = totales[a] || { VISITAS_PERIODO: 0, VISITAS_GESTIONADAS: 0, CON_RETRO: 0, REVISADAS: 0, CON_COMENTARIO: 0, PENDIENTES: 0 };
+      html += `<tr><td><b>${AREAS_RETRO[a]}</b></td><td>${t.VISITAS_PERIODO}</td><td>${t.VISITAS_GESTIONADAS}</td>`
+        + `<td>${t.CON_RETRO}</td><td>${t.REVISADAS}</td><td>${t.CON_COMENTARIO}</td><td>${t.PENDIENTES}</td>`
+        + `<td>${pctRetro(t.CON_RETRO, t.VISITAS_GESTIONADAS)}</td></tr>`;
+    });
+    html += '</tbody></table>';
+
+    html += '<table class="table table-bordered table-condensed" id="tablaLideresRetro">'
+      + '<thead><tr><th colspan="7">CUANTIFICACIÓN POR LÍDER DEL PROCESO</th></tr>'
+      + '<tr><th>ÁREA</th><th>LÍDER</th><th>VISITAS CON RETRO.</th><th>REVISADAS</th><th>CON COMENTARIO</th>'
+      + '<th>PRIMERA REVISIÓN</th><th>ÚLTIMA REVISIÓN</th></tr></thead><tbody>';
+    if (resp.lideres.length === 0) {
+      html += '<tr><td colspan="7" align="center">Sin retroalimentación en el rango seleccionado</td></tr>';
+    }
+    resp.lideres.forEach(l => {
+      html += `<tr><td>${AREAS_RETRO[l.AREA] || escapeHtmlRetro(l.AREA)}</td><td>${escapeHtmlRetro(l.LIDER)}</td>`
+        + `<td>${l.VISITAS_CON_RETRO}</td><td>${l.REVISADAS}</td><td>${l.CON_COMENTARIO}</td>`
+        + `<td>${escapeHtmlRetro(l.PRIMERA_REVISION)}</td><td>${escapeHtmlRetro(l.ULTIMA_REVISION)}</td></tr>`;
+    });
+    html += '</tbody></table>';
+
+    $('#contenedorResumenR').html(html);
+    getDetalleRetroalimentacion();
+  } catch (error) {
+    UnloadImg();
+    console.error(error);
+    Swal.fire('Error', 'No fue posible consultar la retroalimentación', 'error');
+  }
+};
+
+const getDetalleRetroalimentacion = async () => {
+  try {
+    const resp = await enviarPeticion({ ...paramsRetro(), op: 'G_RETRO_DETALLE', area: $('#filtroAreaDetR').val() });
+    let html = '<table class="table table-bordered table-condensed" id="tablaDetalleRetro"><thead><tr>'
+      + '<th>ID</th><th>FECHA VISITA</th><th>VENDEDOR</th><th>CLIENTE</th><th>ESTADO</th><th>ÁREA</th>'
+      + '<th>REVISADO</th><th>LÍDER</th><th>FECHA REVISIÓN</th><th>COMENTARIO</th></tr></thead><tbody>';
+    if (!resp.ok || resp.data.length === 0) {
+      html += '<tr><td colspan="10" align="center">Sin registros</td></tr>';
+    } else {
+      resp.data.forEach(d => {
+        html += `<tr><td>${d.ID_VISITA}</td><td>${escapeHtmlRetro(d.FECHA_VISITA)}</td><td>${escapeHtmlRetro(d.VENDEDOR)}</td>`
+          + `<td>${escapeHtmlRetro(d.CODIGO_SAP_CLI)} - ${escapeHtmlRetro(d.CLIENTE)}</td><td>${escapeHtmlRetro(d.ESTADO_VISITA)}</td>`
+          + `<td>${AREAS_RETRO[d.AREA] || escapeHtmlRetro(d.AREA)}</td><td>${d.REVISADO}</td><td>${escapeHtmlRetro(d.LIDER)}</td>`
+          + `<td>${escapeHtmlRetro(d.FECHA_REVISION)}</td><td>${escapeHtmlRetro($.trim(d.COMENTARIO))}</td></tr>`;
+      });
+    }
+    html += '</tbody></table>';
+    $('#contenedorDetalleR').html(html);
+  } catch (error) {
+    console.error(error);
+  }
+};
+
+$(function () {
+  $('#txtFechaIniR, #txtFechaFinR').val(FechaActual()).datepicker({
+    changeMonth: true,
+    changeYear: true,
+    monthNames: meses,
+    monthNamesShort: mesesCortos,
+    dateFormat: 'dd-mm-yy'
+  });
+  $('#FiltroOficinaVentasR').html(OficinasVentas('S')).select2();
+  $('#btnBuscarR').click(getResumenRetroalimentacion);
+  $('#filtroAreaDetR').change(function () {
+    if ($('#contenedorResumenR').html() != '') getDetalleRetroalimentacion();
+  });
+  $('#btnExportarR').click(function (e) { Exportar('contenedorResumenR', e); });
+  $('#btnExportarDetR').click(function (e) { Exportar('contenedorDetalleR', e); });
+});
