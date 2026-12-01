@@ -48,11 +48,14 @@ GO
    Se mantiene la regla de la V2: los adicionales incluyen pedidos de cualquier usuario
    (la V1 excluía los del propio usuario con pa.usuario <> u.login).
    --------------------------------------------------------------------------- */
-CREATE OR ALTER FUNCTION dbo.fn_gestion_visitas_zonas (@fi DATE, @ff DATE)
+IF OBJECT_ID('dbo.fn_gestion_visitas_zonas', 'IF') IS NOT NULL
+  DROP FUNCTION dbo.fn_gestion_visitas_zonas;
+GO
+
+CREATE FUNCTION dbo.fn_gestion_visitas_zonas (@fi DATE, @ff DATE)
 RETURNS TABLE
 AS
 RETURN
-(
   WITH ped AS (            -- pedidos del usuario al cliente en el día
       SELECT USUARIO, CODIGO_SAP, CAST(FECHA_PEDIDO AS DATE) AS FECHA,
              COUNT(*) AS cantidad_pedidos, SUM(VALOR) AS valor_pedidos
@@ -114,8 +117,7 @@ RETURN
          fecha_ini_gestion, fecha_fin_gestion, codigo_sap_cli, usuario, usuario_id, estado,
          cantidad_pedidos, valor_pedidos, valor_facturado, organizacion_ventas,
          CASE WHEN rn = 1 THEN adicionales_zona_dia ELSE 0 END AS valor_pedidos_adicionales
-  FROM base
-);
+  FROM base;
 GO
 
 /* ---------------------------------------------------------------------------
