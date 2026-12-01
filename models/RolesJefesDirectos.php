@@ -3,10 +3,6 @@ include('funciones.php');
 session_start();
 conectar();
 
-// Roles autorizados para modificar la jerarquía (T_ROLES.ID). 1 = administrador.
-// Para permitir otros roles, agregar su ID a este arreglo.
-$ROLES_PERMITIDOS = array(1);
-
 function responder($ok, $message = '', $extra = array())
 {
 	echo json_encode(array_merge(array('ok' => $ok, 'message' => $message), $extra));
@@ -19,13 +15,8 @@ if (empty($_SESSION["ses_Id"])) {
 }
 
 $op = isset($_POST['op']) ? $_POST['op'] : '';
-$puedeEditar = in_array((int)@$_SESSION["ses_RolesId"], $ROLES_PERMITIDOS);
 
 switch ($op) {
-
-	case "permiso":
-		responder(true, '', array('editar' => $puedeEditar));
-		break;
 
 	case "listar-roles":
 		$roles = GenerarArray("SELECT ID, TITULO FROM T_ROLES ORDER BY TITULO", "");
@@ -49,9 +40,6 @@ switch ($op) {
 		break;
 
 	case "asignar":
-		if (!$puedeEditar) {
-			responder(false, 'No tiene permisos para modificar la jerarquía de roles');
-		}
 		$idRol  = isset($_POST['id_rol'])      ? (int)$_POST['id_rol']      : 0;
 		$idJefe = isset($_POST['id_rol_jefe']) ? (int)$_POST['id_rol_jefe'] : 0;
 
@@ -108,9 +96,6 @@ switch ($op) {
 		break;
 
 	case "eliminar":
-		if (!$puedeEditar) {
-			responder(false, 'No tiene permisos para modificar la jerarquía de roles');
-		}
 		$idRol  = isset($_POST['id_rol'])      ? (int)$_POST['id_rol']      : 0;
 		$idJefe = isset($_POST['id_rol_jefe']) ? (int)$_POST['id_rol_jefe'] : 0;
 		if ($idRol <= 0 || $idJefe <= 0) {

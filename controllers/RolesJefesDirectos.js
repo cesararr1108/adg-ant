@@ -1,5 +1,4 @@
 const LINK_RJD = '../models/RolesJefesDirectos.php';
-let puedeEditarRJD = false;
 
 const escRJD = (t) => $('<div>').text(t == null ? '' : String(t)).html();
 
@@ -30,9 +29,7 @@ const listarRelacionesRJD = async () => {
       + '<th>Rol</th><th>Jefe directo (rol)</th><th></th></tr></thead><tbody>';
     filas.forEach(d => {
       tab += `<tr><td>${escRJD(d.ROL)}</td><td>${escRJD(d.JEFE)}</td><td class="text-end">`
-        + (puedeEditarRJD
-          ? `<button class="btn btn-sm btn-outline-danger" onclick="eliminarRJD(${parseInt(d.ID_ROL)},${parseInt(d.ID_ROL_JEFE)})"><i class="fa fa-trash"></i></button>`
-          : '')
+        + `<button class="btn btn-sm btn-outline-danger" onclick="eliminarRJD(${parseInt(d.ID_ROL)},${parseInt(d.ID_ROL_JEFE)})"><i class="fa fa-trash"></i> Eliminar</button>`
         + '</td></tr>';
     });
     tab += '</tbody></table>';
@@ -87,15 +84,6 @@ const eliminarRJD = async (id_rol, id_rol_jefe) => {
 };
 
 $(async function () {
-  try {
-    const p = await enviarPeticion({ link: LINK_RJD, op: 'permiso' });
-    puedeEditarRJD = !!p.editar;
-  } catch (e) {
-    puedeEditarRJD = false;
-  }
-  if (!puedeEditarRJD) {
-    $('#panel-asignar').hide();
-  }
   await cargarRolesRJD();
   listarRelacionesRJD();
   $('#asignar').click(asignarRJD);
