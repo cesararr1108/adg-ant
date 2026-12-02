@@ -2497,7 +2497,10 @@ const resumen = Object.values(
                 tiempo_muerto_segundos: 0,
                 clientes: new Set(),
                 clientes_con_pedido: 0,
-                convertibilidad_visita: 0
+                convertibilidad_visita: 0,
+                clientes_virtuales: new Set(),
+                pedidos_virtuales: 0,
+                valor_virtual: 0
             };
         }
 
@@ -2522,6 +2525,15 @@ const resumen = Object.values(
 
         if (Number(item.pedido) > 0) {
             z.clientes_con_pedido++;
+        }
+
+        // GESTIÓN VIRTUAL (T_VISITAS_VENDEDOR.TIPO_GESTION = 'V')
+        if (String(item.TIPO_GESTION || '').trim().toUpperCase() === 'V') {
+            z.pedidos_virtuales += Number(item.cliente || 0); // 'cliente' = # de pedidos con valor de la visita
+            z.valor_virtual += Number(item.pedido || 0);
+            if (Number(item.pedido) > 0) {
+                z.clientes_virtuales.add(item.CODIGO_SAP_CLI);
+            }
         }
 
         // =============================
@@ -2570,6 +2582,9 @@ const resumen = Object.values(
     tiempo_muerto_segundos: z.tiempo_muerto_segundos,
     clientes: z.clientes.size,
     clientes_con_pedido: z.clientes_con_pedido,
+    clientes_virtuales: z.clientes_virtuales.size,
+    pedidos_virtuales: z.pedidos_virtuales,
+    valor_virtual: z.valor_virtual,
     convertibilidad_visita: z.visitas_v > 0
         ? ((z.clientes_con_pedido / z.visitas_v) * 100).toFixed(2)
         : 0,
@@ -2598,6 +2613,9 @@ console.log({resumen})
               <th>Tiempo espera</th>
               <th>Min.&nbspLab</th>
               <th>Valor&nbsppromedio<br>pedidos&nbsppor&nbspcliente</th>
+              <th># CLIENTES<br>VIRTUALES</th>
+              <th># PEDIDOS<br>VIRTUALES</th>
+              <th>VR $<br>PED.VIRTUAL</th>
             </tr>
           </thead>
           <tbody>`;
@@ -2611,6 +2629,9 @@ console.log({resumen})
    let totalFacturado = 0;
    let totalCliente = 0;
    let totalPromedioPedidosCliente = 0;
+   let totalClientesVirtuales = 0;
+   let totalPedidosVirtuales = 0;
+   let totalValorVirtual = 0;
 
 
 
@@ -2635,6 +2656,9 @@ console.log({resumen})
       totalSegLaborados+=item.minutos_gestion;
       totalFacturado+=item.facturado;
       totalCliente+=item.clientes;
+      totalClientesVirtuales+=item.clientes_virtuales;
+      totalPedidosVirtuales+=item.pedidos_virtuales;
+      totalValorVirtual+=item.valor_virtual;
 
       let promedioPedidosCliente =  item.impactos>0? (item.pedidos/item.impactos).toFixed(2):0;
 
@@ -2670,6 +2694,9 @@ console.log({resumen})
             <td>${textotm}</td>
             <td>${textolab}</td>
             <td class="text-end">${formatNum(promedioPedidosCliente,'$')}</td>
+            <td>${item.clientes_virtuales}</td>
+            <td>${item.pedidos_virtuales}</td>
+            <td class="text-end">${formatNum(Math.round(item.valor_virtual),'$')}</td>
       </tr>`
    });
 
@@ -2708,6 +2735,9 @@ console.log({resumen})
                 <th>${textotmTotal}</th>
                 <th>${textoLabTotal}</th>
                 <th>${TotalPromedioPedidosCliente}</th>
+                <th>${totalClientesVirtuales}</th>
+                <th>${totalPedidosVirtuales}</th>
+                <th>${formatNum(Math.round(totalValorVirtual),'$')}</th>
               </tr>
           </tfoot>
    </table>`

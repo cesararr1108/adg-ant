@@ -675,6 +675,7 @@ $sql=" SELECT
     V.ID_USUARIO,
 	U.NOMBRES+' '+U.APELLIDOS AS NOMBRES,
     V.estado_visita,
+    V.CODIGO_SAP_CLI,
     facturado=(SELECT 
 					ISNULL(SUM(VF.P_NETO),0) 
 				FROM V_FACTURACION VF 
