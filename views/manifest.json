@@ -1,0 +1,25 @@
+
+{
+  "name": "Administración digital de la gestión",
+  "short_name": "ADG",
+  "description": "App para administrar los procesos de ROMA Y CM.",
+  "default_locale": "es",
+  "start_url": "./Login.php",
+  "scope": "./",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "display": "standalone",
+  "icons": [{
+      "src": "./icon-152x152.PNG",
+      "sizes": "152x152",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }],
+  "developer": {
+    "name": "Cesar Arroyo",
+    "url": ""
+  },
+  "installs_allowed_from": [
+    "*"
+  ]
+}
